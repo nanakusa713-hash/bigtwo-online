@@ -1,0 +1,15 @@
+{
+  "name": "bigtwo-online",
+  "version": "1.0.0",
+  "description": "連線版大老二：開房間跟朋友一起打牌",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
