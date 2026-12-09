@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>台灣麻將連線版</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, lively, a family mahjong night
+   IDEA: a square mahjong table under a lamp — green felt, ivory tiles with jade backs
+   PICTURE: the table itself: rivers around a centre plate, your hand at the bottom
+   COLOUR and TYPE: deep green felt, ivory tiles, cinnabar red, jade green backs, gold for turn; Noto Serif TC on tiles
+   LAYOUT: rival across the top, left/right rivals beside the centre plate, your river, melds, hand and buttons below */
+:root{color-scheme:dark;--felt:#1b5e3b;--felt2:#0f3b25;--ink:#f6efdc;--gold:#f2c14e;--red:#c0392b;--jade:#1f8a5b;--w:38px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(ellipse at 50% 45%,var(--felt),var(--felt2));color:var(--ink);font:14px/1.4 "Noto Sans TC",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding:max(6px,env(safe-area-inset-top)) 6px max(8px,env(safe-area-inset-bottom));overflow-x:hidden}
+button{font:inherit;color:inherit}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* 牌 */
+.t{--s:var(--w);width:var(--s);height:calc(var(--s)*1.36);border-radius:calc(var(--s)*.14);background:linear-gradient(#fffaf0,#f1e7cf);box-shadow:0 calc(var(--s)*.07) 0 var(--jade),0 calc(var(--s)*.09) 3px #0007;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;font:900 calc(var(--s)*.46)/1 "Noto Serif TC",serif;color:#222;flex:none;position:relative;vertical-align:top}
+.t small{font-size:.62em;margin-top:.08em}
+.t.m{color:#222}.t.m small{color:var(--red)}
+.t.p{color:#1b4fa0}.t.s{color:#1d7a3a}
+.t.z{font-size:calc(var(--s)*.62)}
+.t.z.dr{color:var(--red)}.t.z.fa{color:#1d7a3a}
+.t.z.bai::after{content:"";position:absolute;inset:22% 24%;border:2px solid #3a6fb5;border-radius:3px}
+.t.f{color:#a2337a;font-size:calc(var(--s)*.5)}.t.f.f2{color:#6b3fa0}
+.t.f small{font:700 .5em "Noto Sans TC";color:#999}
+.t.back{background:linear-gradient(#2aa56e,var(--jade));box-shadow:0 2px 3px #0006}
+.t.sm{--s:20px}.t.xs{--s:15px;box-shadow:0 1px 0 var(--jade)}
+.t.last{outline:2px solid var(--gold);outline-offset:1px}
+.t.hl{background:linear-gradient(#fff4c2,#f6df8f)}
+.t.g svg{width:84%;height:84%}
+.t.an{filter:brightness(.72)}
+.meld.ank{position:relative}
+.meld.ank::after{content:"暗";position:absolute;right:-3px;top:-6px;font:900 10px "Noto Sans TC";background:#2b1d05;color:var(--gold);border-radius:4px;padding:0 3px}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:0 2px 4px}
+h1{margin:0;font:900 22px/1.1 "Noto Serif TC",serif;color:var(--gold)}
+.info{font-size:12px;font-weight:700;opacity:.9;white-space:nowrap}
+.tbtn{min-height:34px;padding:0 12px;border:0;border-radius:999px;background:#ffffff1f;font-weight:700;font-size:13px;cursor:pointer}
+</style>
+<div class="top"><h1>台灣麻將 <small style="font-size:.55em">連線</small></h1><span class="info" id="info"></span><span class="net" id="net">連線中…</span><button class="tbtn" id="micB" hidden>開麥克風</button><button class="tbtn" id="sndB">音效 開</button><button class="tbtn" id="rulesB">台數表</button><button class="tbtn" id="leaveB" hidden>離開</button></div>
+<style>
+.net{font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;background:#00000040;color:#ffb3a8;white-space:nowrap}.net.ok{color:#8ff0b0}
+#micB.on{background:#c0392b;color:#fff}
+.panel{max-width:420px;width:100%;margin:30px auto;background:#00000030;border-radius:18px;padding:22px;display:grid;gap:12px}
+.panel h2{margin:0;font:900 22px "Noto Serif TC",serif}
+.panel label{font-size:13px;opacity:.85}
+.panel input{width:100%;min-height:48px;border-radius:12px;border:0;background:#fbf8ef;color:#1d1d1f;padding:0 14px;font-size:17px}
+.pbtn{min-height:48px;padding:0 18px;border:0;border-radius:999px;background:#ffffff1f;font-weight:900;font-size:16px;cursor:pointer}
+.pbtn.main{background:var(--gold);color:#2b1d05}
+.prow{display:flex;gap:8px}.prow>*{flex:1}
+.note{font-size:13px;opacity:.75;margin:0}
+.big{font:900 46px/1 "Noto Serif TC",serif;color:var(--gold);letter-spacing:.12em;text-align:center}
+.seats{display:grid;gap:6px}
+.seats div{display:flex;justify-content:space-between;background:#ffffff14;border-radius:10px;padding:10px 12px;font-weight:700}
+.seats div span{opacity:.7;font-weight:500;font-size:13px}
+.toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);background:#2b1d05;color:#fff;border:1px solid var(--gold);padding:8px 16px;border-radius:12px;font-weight:700;z-index:99;max-width:90vw;text-align:center}
+.vo{color:#8ff0b0;font-size:11px}
+</style>
+<div class="toast" id="toast" hidden></div>
+<section class="panel" id="lobby" hidden>
+  <h2>開房間跟朋友打麻將</h2>
+  <div><label for="name">你的名字</label><input id="name" maxlength="8" placeholder="例如：阿明" autocomplete="nickname"></div>
+  <button class="pbtn main" id="create">開新房間</button>
+  <p class="note" style="text-align:center">或是加入朋友的房間</p>
+  <div class="prow"><input id="code" inputmode="numeric" maxlength="4" placeholder="4 位數房號"><button class="pbtn" id="join">加入</button></div>
+  <p class="note">伺服器沒人用時會休息，第一個打開的人可能要等大約一分鐘才連得上。<a href="/" style="color:var(--gold)">改打大老二</a></p>
+</section>
+<section class="panel" id="wait" hidden>
+  <h2>房間號碼</h2>
+  <div class="big" id="wCode"></div>
+  <p class="note">把房號告訴朋友，或複製邀請連結傳給他們。</p>
+  <button class="pbtn" id="copy">複製邀請連結</button>
+  <div class="seats" id="wSeats"></div>
+  <button class="pbtn main" id="start">開始（空位由電腦補上）</button>
+  <p class="note" id="wWait">等房主按開始…</p>
+  <button class="pbtn" id="leave1">離開房間</button>
+</section>
+<div id="game" hidden>
+
+<style>
+.board{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"top top top" "left mid right";gap:5px;max-width:760px;margin:0 auto}
+.pl{background:#00000026;border-radius:10px;padding:4px 5px;transition:box-shadow .2s}
+.pl.turn{box-shadow:0 0 0 2px var(--gold);background:#f2c14e18}
+.pl .hd{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 4px;font-size:12px;font-weight:900}
+.pl .hd span{opacity:.8;font-weight:700}
+.pl .hd .dl{color:var(--gold);opacity:1}
+.row{display:flex;flex-wrap:wrap;gap:2px;align-items:flex-start;margin-top:3px}
+.meld{display:inline-flex;gap:1px;margin-right:4px}
+.river{display:flex;flex-wrap:wrap;gap:2px;margin-top:4px;min-height:22px}
+#pTop{grid-area:top}#pLeft{grid-area:left}#pRight{grid-area:right}
+.mid{grid-area:mid;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;background:#0000003a;border-radius:12px;padding:6px}
+.mid .ld{font-size:12px;opacity:.85;min-height:1.3em}
+.mid .t{--s:44px}
+.mid .wall{font-size:12px;font-weight:700}
+.log{font-size:12px;color:var(--gold);font-weight:700;min-height:2.6em;line-height:1.3}
+</style>
+<main class="board">
+  <section class="pl" id="pTop"></section>
+  <section class="pl" id="pLeft"></section>
+  <div class="mid"><div class="ld" id="ldWho"></div><div id="ldTile"></div><div class="wall" id="wall"></div><div class="log" id="log"></div></div>
+  <section class="pl" id="pRight"></section>
+</main>
+
+<style>
+.me{max-width:760px;margin:6px auto 0;background:#00000026;border-radius:12px;padding:6px}
+.me.turn{box-shadow:0 0 0 2px var(--gold)}
+.me .hd{display:flex;justify-content:space-between;font-weight:900;font-size:13px}
+.hand{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 3px;padding:12px 0 4px}
+.hand .t{cursor:pointer;transition:transform .12s;touch-action:manipulation}
+.hand .t.sel{transform:translateY(-10px);box-shadow:0 3px 0 var(--jade),0 0 0 2px var(--gold),0 6px 8px #0008}
+.hand .gap{width:10px}
+.ting{min-height:1.4em;text-align:center;font-size:13px;font-weight:700;color:#cfeedd}
+.ting b{color:var(--gold)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding-top:8px}
+.acts button{min-height:46px;min-width:64px;padding:0 16px;border:0;border-radius:12px;background:#ffffff26;font-weight:900;font-size:17px;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.acts button.hu{background:var(--red);color:#fff}
+.acts button.go{background:var(--gold);color:#2b1d05}
+.acts button .t{--s:18px}
+.acts button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.prompt{text-align:center;font-weight:900;color:var(--gold);min-height:1.4em}
+</style>
+<section class="me" id="me">
+  <div class="hd"><span id="meName">你</span><span id="meScore"></span></div>
+  <div class="river" id="meRiver"></div>
+  <div class="row" id="meMelds"></div>
+  <div class="hand" id="hand"></div>
+  <div class="ting" id="ting"></div>
+  <div class="prompt" id="prompt"></div>
+  <div class="acts" id="acts"></div>
+</section>
+
+<style>
+.ov{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:50;padding:12px}
+.ov>div{background:#fbf6e8;color:#222;border-radius:16px;padding:18px;max-width:440px;width:100%;max-height:92vh;overflow:auto;text-align:center}
+.ov h2{margin:0 0 6px;font:900 28px "Noto Serif TC",serif;color:var(--red)}
+.ov table{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
+.ov td{padding:4px 6px;border-bottom:1px solid #0001;text-align:left}
+.ov td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ov .hand2{display:flex;flex-wrap:wrap;gap:2px;justify-content:center;margin:8px 0}
+.ov .hand2 .t{--s:24px}
+.ov button{margin-top:10px;min-height:46px;padding:0 26px;border:0;border-radius:999px;background:var(--felt);color:#fff;font-weight:900;font-size:16px;cursor:pointer}
+.ov .sub{font-size:13px;color:#666}
+.ov .cols{columns:2;text-align:left;font-size:13px;margin:8px 0}
+.ov .cols div{break-inside:avoid}
+</style>
+</div>
+<div class="ov" id="ov" hidden><div id="ovBox"></div></div>
+
+<script src="mj-core.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const REL=['你','下家','對家','上家'];
+let S=null,ME=0;
+const nm=p=>p===ME?'你':esc(S&&S.seats[p]?S.seats[p].name:REL[(p-ME+4)%4]);
+const seatAt=r=>(ME+r)%4;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let V=null,sel=null,claimTimer=0,botTimer=0;
+
+// ---- 牌面圖案（筒、條用畫的；萬、字、花用傳統字樣） ----
+const BL='#1b4fa0',GR='#1d7a3a',RD='#c0392b';
+const dot=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${c}" stroke-width="${(r*.38).toFixed(2)}"/><circle cx="${x}" cy="${y}" r="${(r*.42).toFixed(2)}" fill="${c}"/>`;
+const PIN=[
+  ()=>`<circle cx="15" cy="20" r="12" fill="#fff" stroke="${GR}" stroke-width="2"/><circle cx="15" cy="20" r="8.5" fill="none" stroke="${BL}" stroke-width="2.4" stroke-dasharray="2.2 1.4"/><circle cx="15" cy="20" r="4.5" fill="${RD}"/><circle cx="15" cy="20" r="1.6" fill="#fff"/>`,
+  ()=>dot(15,10,6.5,GR)+dot(15,30,6.5,BL),
+  ()=>dot(8,8,5.4,BL)+dot(15,20,5.4,RD)+dot(22,32,5.4,GR),
+  ()=>dot(9,10,5.8,BL)+dot(21,10,5.8,GR)+dot(9,30,5.8,GR)+dot(21,30,5.8,BL),
+  ()=>dot(8,8,5,BL)+dot(22,8,5,GR)+dot(15,20,5,RD)+dot(8,32,5,GR)+dot(22,32,5,BL),
+  ()=>dot(9,7,4.8,GR)+dot(21,7,4.8,GR)+dot(9,21,4.8,RD)+dot(21,21,4.8,RD)+dot(9,33,4.8,RD)+dot(21,33,4.8,RD),
+  ()=>dot(7,5,4.2,GR)+dot(15,9,4.2,GR)+dot(23,13,4.2,GR)+dot(9.5,23,4.2,RD)+dot(20.5,23,4.2,RD)+dot(9.5,33.5,4.2,RD)+dot(20.5,33.5,4.2,RD),
+  ()=>[6,15,25,34].map(y=>dot(9,y,4.3,BL)+dot(21,y,4.3,BL)).join(''),
+  ()=>[[8,BL],[20,RD],[32,GR]].map(([y,c])=>dot(7,y,4.4,c)+dot(15,y,4.4,c)+dot(23,y,4.4,c)).join(''),
+];
+const stick=(x,y,h,c=GR)=>`<rect x="${x-2.4}" y="${y}" width="4.8" height="${h}" rx="2.2" fill="${c}"/><rect x="${x-.6}" y="${y+1.5}" width="1.2" height="${h-3}" fill="#ffffff70"/><rect x="${x-2.6}" y="${y+h/2-.7}" width="5.2" height="1.4" fill="#ffffffaa"/>`;
+const SOU=[
+  ()=>`<ellipse cx="15" cy="23" rx="8" ry="9" fill="${GR}"/><path d="M9 27 L3 36 M12 30 L9 38 M16 31 L16 38" stroke="${GR}" stroke-width="2.4" stroke-linecap="round"/><circle cx="17" cy="11" r="5.5" fill="${RD}"/><circle cx="18.6" cy="10" r="1.3" fill="#fff"/><path d="M22 11 L27 12.5 L22 14 Z" fill="#e39b28"/><path d="M11 20 q4 -3 8 0 q-4 6 -8 0" fill="#7fc39a"/>`,
+  ()=>stick(15,3,15)+stick(15,22,15,BL),
+  ()=>stick(15,3,15)+stick(9,22,15)+stick(21,22,15),
+  ()=>stick(9,3,15)+stick(21,3,15,BL)+stick(9,22,15,BL)+stick(21,22,15),
+  ()=>stick(7,3,15)+stick(23,3,15,BL)+stick(15,12,16,RD)+stick(7,22,15,BL)+stick(23,22,15),
+  ()=>[7,15,23].map(x=>stick(x,3,15)+stick(x,22,15,BL)).join(''),
+  ()=>stick(15,1.5,11,RD)+[7,15,23].map(x=>stick(x,14,11)+stick(x,27,11,BL)).join(''),
+  ()=>stick(3.8,3,15)+stick(26.2,3,15)+`<g transform="rotate(20 11.6 10.5)">${stick(11.6,3.5,14)}</g><g transform="rotate(-20 18.4 10.5)">${stick(18.4,3.5,14)}</g>`+stick(3.8,22,15,BL)+stick(26.2,22,15,BL)+`<g transform="rotate(-20 11.6 29.5)">${stick(11.6,22.5,14,BL)}</g><g transform="rotate(20 18.4 29.5)">${stick(18.4,22.5,14,BL)}</g>`,
+  ()=>[[7,GR],[15,RD],[23,BL]].map(([x,c])=>stick(x,1.5,11,c)+stick(x,14.5,11,c)+stick(x,27.5,11,c)).join(''),
+];
+function tileHTML(t,cls=''){
+  if(t===null||t===undefined)return `<span class="t back ${cls}"></span>`;
+  if(t<27){const s=Math.floor(t/9),n=t%9;
+    if(s===0)return `<span class="t m ${cls}" data-t="${t}">${MJ.NUM[n]}<small>萬</small></span>`;
+    return `<span class="t g ${cls}" data-t="${t}"><svg viewBox="0 0 30 40" aria-label="${MJ.name(t)}">${(s===1?PIN:SOU)[n]()}</svg></span>`}
+  if(t<34){const h=t-27,c=h===4?'dr':h===5?'fa':h===6?'bai':'';return `<span class="t z ${c} ${cls}" data-t="${t}" aria-label="${MJ.name(t)}">${h===6?'':MJ.HON[h]}</span>`}
+  const f=t-34;return `<span class="t f ${f>=4?'f2':''} ${cls}" data-t="${t}">${MJ.FLO[f]}<small>${f%4+1}</small></span>`;
+}
+// 暗槓：台灣打法四張都蓋著，別人看不到是什麼牌；自己的會顯示牌面但標成暗色，結算時才攤開
+function meldHTML(m,sz,own,reveal){
+  let ts,cl=sz;
+  if(m.k==='chi')ts=[m.t,m.t+1,m.t+2];else if(m.k==='pon')ts=[m.t,m.t,m.t];else if(m.k==='kan')ts=[m.t,m.t,m.t,m.t];
+  else if(reveal||own){ts=[m.t,m.t,m.t,m.t];cl=sz+(reveal?'':' an')}else ts=[null,null,null,null];
+  return `<span class="meld${m.k==='ankan'?' ank':''}">${ts.map(x=>tileHTML(x,cl)).join('')}</span>`;
+}
+const flowersHTML=(fl,sz)=>fl.map(f=>tileHTML(f,sz)).join('');
+
+function playerPanel(p,rel,el){
+  const P=V.players[p],turn=V.phase!=='end'&&V.turn===p;
+  el.classList.toggle('turn',turn);
+  const ld=V.lastDiscard&&V.lastDiscard.by===p;
+  const st=S.seats[p];
+  el.innerHTML=`<div class="hd">${nm(p)}${st&&st.bot?'·電腦':''}${st&&!st.online?' <span style="color:#ffb3a8">斷線</span>':''}${st&&st.voice?' <span class="vo">🎙</span>':''} <span>${REL[rel]} ${MJ.WIND[P.wind]}${p===V.dealer?' <b class="dl">莊</b>':''} · ${P.count} 張 · ${V.scores[p]}</span></div>
+   <div class="row">${P.melds.map(m=>meldHTML(m,'xs',false,V.phase==='end')).join('')}${flowersHTML(P.flowers,'xs')}</div>
+   <div class="river">${P.discards.map((t,i)=>tileHTML(t,'sm'+(ld&&i===P.discards.length-1?' last':''))).join('')}</div>`;
+}
+function render(){
+  $('info').textContent=`${MJ.WIND[V.roundWind]}風圈 · 莊 ${nm(V.dealer)}${V.streak?' 連'+V.streak:''} · 底100/台20`;
+  playerPanel(seatAt(2),2,$('pTop'));playerPanel(seatAt(3),3,$('pLeft'));playerPanel(seatAt(1),1,$('pRight'));
+  const me=V.players[ME];
+  $('me').classList.toggle('turn',V.phase==='turn'&&V.turn===ME);
+  $('meName').innerHTML=`你 · ${MJ.WIND[me.wind]}${V.dealer===ME?' <b style="color:var(--gold)">莊</b>':''}`;
+  $('meScore').textContent=V.scores[ME]+' 分';
+  const ld=V.lastDiscard&&V.lastDiscard.by===ME;
+  $('meRiver').innerHTML=me.discards.map((t,i)=>tileHTML(t,'sm'+(ld&&i===me.discards.length-1?' last':''))).join('');
+  $('meMelds').innerHTML=me.melds.map(m=>meldHTML(m,'sm',true,V.phase==='end')).join('')+flowersHTML(me.flowers,'sm');
+  // 中間：最新打出的牌
+  const cl=V.claim;
+  if(V.lastDiscard&&V.phase!=='turn'||cl){const d=cl?{t:cl.tile,by:cl.by}:V.lastDiscard;$('ldWho').textContent=`${nm(d.by)}${cl&&cl.rob?' 加槓':' 打出'}`;$('ldTile').innerHTML=tileHTML(d.t)}
+  else if(V.lastDiscard){$('ldWho').textContent=`${nm(V.lastDiscard.by)} 打出`;$('ldTile').innerHTML=tileHTML(V.lastDiscard.t)}
+  else{$('ldWho').textContent='';$('ldTile').innerHTML=''}
+  $('wall').textContent=`剩 ${V.left} 張`;
+  $('log').textContent=V.log.slice(-2).join('　');
+  renderHand();renderActs();
+  if(V.phase==='end')showResult();
+}
+function sizeTiles(n){
+  const W=Math.min($('hand').clientWidth||innerWidth,760);
+  const one=Math.floor((W-n*3-14)/n);
+  let w=one>=30?Math.min(48,one):Math.min(44,Math.floor((W-9*4)/9));
+  document.documentElement.style.setProperty('--w',w+'px');
+}
+function renderHand(){
+  const me=V.players[ME],h=me.hand.slice(),ti=V.turnInfo&&V.turnInfo.p===ME?V.turnInfo:null;
+  let drawn=null;
+  if(ti&&ti.drawn!==null&&ti.drawn!==undefined&&V.phase==='turn'){const i=h.lastIndexOf(ti.drawn);if(i>=0){h.splice(i,1);drawn=ti.drawn}}
+  h.sort((a,b)=>a-b);
+  sizeTiles(h.length+(drawn!==null?1:0));
+  if(sel!==null&&!me.hand.includes(sel))sel=null;
+  let marked=false;const mk=t=>{if(!marked&&sel===t){marked=true;return true}return false};
+  let html=h.map(t=>tileHTML(t,mk(t)?'sel':'')).join('');
+  if(drawn!==null)html+=`<span class="gap"></span>`+tileHTML(drawn,'hl'+(mk(drawn)?' sel':''));
+  $('hand').innerHTML=html;
+  // 聽牌提示：選中的牌打出後聽什麼
+  const myTurn=V.phase==='turn'&&V.turn===ME;
+  if(myTurn&&sel!==null){
+    const rest=me.hand.slice();rest.splice(rest.indexOf(sel),1);
+    const w=MJ.waits(rest,me.melds.length);
+    if(w.length){const seen=seenCounts();
+      $('ting').innerHTML=`打 ${MJ.name(sel)} 聽：`+w.map(x=>{const left=Math.max(0,4-seen[x]-rest.filter(y=>y===x).length);
+        const sc=MJ.score({hand:rest.concat(x),melds:me.melds,flowers:me.flowers,winTile:x,self:false,seatWind:me.wind,roundWind:V.roundWind});
+        return `<b>${MJ.name(x)}</b>（剩${left}·${sc?sc.tai:0}台）`}).join(' ')}
+    else{const sh=MJ.shanten(rest,me.melds.length);$('ting').textContent=`打 ${MJ.name(sel)} 後還差 ${sh+1} 步聽牌，再點一次打出`}
+  }else if(!myTurn){
+    const w=V.phase==='end'?[]:MJ.waits(me.hand,me.melds.length);
+    $('ting').innerHTML=w.length?'聽牌中：'+w.map(x=>`<b>${MJ.name(x)}</b>`).join(' '):'';
+  }else $('ting').textContent='';
+}
+function seenCounts(){const s=new Array(34).fill(0);for(const P of V.players){for(const t of P.discards)s[t]++;for(const m of P.melds){if(m.k==='chi'){s[m.t]++;s[m.t+1]++;s[m.t+2]++}else if(m.k==='pon')s[m.t]+=3;else if(m.k==='kan')s[m.t]+=4;else if(P===V.players[ME]&&m.t!==null)s[m.t]+=4}}return s}
+function renderActs(){
+  const a=$('acts');let h='',pr='';
+  clearTimeout(claimTimer);
+  if(V.phase==='turn'&&V.turn===ME){
+    const ti=V.turnInfo;
+    if(ti.canTsumo)h+=`<button class="hu" data-a="tsumo">自摸</button>`;
+    for(const t of ti.ankans||[])h+=`<button data-a="ankan" data-t="${t}">暗槓 ${tileHTML(t)}</button>`;
+    for(const t of ti.kakans||[])h+=`<button data-a="kakan" data-t="${t}">加槓 ${tileHTML(t)}</button>`;
+    if(sel!==null)h+=`<button class="go" data-a="discard">打出 ${tileHTML(sel)}</button>`;
+    pr=ti.canTsumo?'可以自摸了！':'輪到你：點一張牌，再點一次打出';
+  }else if(V.claim&&V.claim.mine){
+    const o=V.claim.mine,t=V.claim.tile;
+    if(o.win)h+=`<button class="hu" data-a="win">胡</button>`;
+    if(o.kan)h+=`<button data-a="kan">槓</button>`;
+    if(o.pon)h+=`<button data-a="pon">碰</button>`;
+    for(const s of o.chi||[])h+=`<button data-a="chi" data-t="${s}">吃 ${[s,s+1,s+2].map(x=>tileHTML(x)).join('')}</button>`;
+    h+=`<button data-a="pass">過</button>`;
+    pr=`${nm(V.claim.by)} ${V.claim.rob?'加槓':'打出'} ${MJ.name(t)}，要不要？（15 秒內決定）`;
+  }else if(V.phase==='claim'){pr='等別人決定要不要這張…'}else if(V.phase!=='end'){pr=V.turn!==undefined?`等 ${nm(V.turn)}…`:''}
+  a.innerHTML=h;$('prompt').textContent=pr;
+}
+function doAct(a){send({t:'act',a});sel=null}
+
+function showResult(){
+  const r=V.result;if(!r)return;let h='';
+  if(r.draw)h=`<h2>流局</h2><p class="sub">牌摸完了，沒人胡。莊家連莊。</p>`;
+  else{
+    const w=r.winner;
+    h=`<h2>${nm(w)}${r.self?'自摸':'胡了'}！</h2>
+     <p class="sub">${r.self?'自摸 '+MJ.name(r.winTile):nm(r.loser)+' 放槍 '+MJ.name(r.winTile)}</p>
+     <div class="hand2">${r.hands[w].slice().sort((a,b)=>a-b).map(t=>tileHTML(t,t===r.winTile?'hl':'')).join('')}</div>
+     <div class="hand2">${V.players[w].melds.map(m=>meldHTML(m,'',true,true)).join('')}${flowersHTML(V.players[w].flowers,'')}</div>
+     <table>${r.items.map(([n,v])=>`<tr><td>${esc(n)}</td><td class="n">${v} 台</td></tr>`).join('')}
+     ${r.items.length?'':'<tr><td>屁胡（沒有台）</td><td class="n">0 台</td></tr>'}
+     <tr><td><b>合計</b></td><td class="n"><b>${r.tai} 台</b></td></tr>
+     ${(w===r.dealer||r.self||r.loser===r.dealer)?`<tr><td>莊家台${r.dealerStreak?'（連'+r.dealerStreak+'拉'+r.dealerStreak+'）':''}：只算在和莊家有關的那一筆</td><td class="n">+${r.dealerTai} 台</td></tr>`:''}</table>`;
+  }
+  h+=`<table>${[0,1,2,3].map(p=>`<tr><td>${nm(p)}</td><td class="n" style="color:${r.pay[p]>0?'#1d7a3a':r.pay[p]<0?'#c0392b':'#666'}">${r.pay[p]>0?'+':''}${r.pay[p]}</td><td class="n">${V.scores[p]}</td></tr>`).join('')}</table>`;
+  h+=r.over?`<p><b>一將打完了！</b>${(()=>{const m=Math.max(...V.scores);return '最高分：'+[0,1,2,3].filter(p=>V.scores[p]===m).map(p=>nm(p)).join('、')})()}</p><button id="nx">再打一將</button>`:`<button id="nx">下一局</button>`;
+  $('ovBox').innerHTML=h;$('ov').hidden=false;
+  $('ovBox').dataset.kind='result';
+  const hs=S.seats.filter(x=>x&&!x.bot&&x.online),rd=hs.filter(x=>x.ready).length;
+  if(S.seats[ME]&&S.seats[ME].ready){$('nx').disabled=true;$('nx').textContent=`等其他人…（${rd}/${hs.length}）`}
+  $('nx').onclick=()=>{send({t:'next'});$('nx').disabled=true;$('nx').textContent='等其他人…'};
+}
+
+$('hand').addEventListener('click',e=>{
+  const el=e.target.closest('.t');if(!el||!V||!(V.phase==='turn'&&V.turn===ME))return;
+  const t=+el.dataset.t;
+  if(sel===t){doAct({type:'discard',t});return}
+  sel=t;render();
+});
+$('acts').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,t=b.dataset.t!==undefined?+b.dataset.t:undefined;
+  if(a==='discard')doAct({type:'discard',t:sel});else doAct(t!==undefined?{type:a,t}:{type:a});
+});
+$('rulesB').addEventListener('click',()=>{
+  const rows=[['莊家','1（連幾拉幾再加 2 台）'],['門清','1'],['自摸','1'],['門清自摸','3'],['獨聽（單吊、中洞、邊張）','1'],['正花','每張 1'],['三元牌刻子','每組 1'],['圈風、門風刻子','各 1'],['槓上開花','1'],['海底撈月、河底撈魚','1'],['搶槓','1'],['平胡','2'],['全求人','2'],['三暗刻','2'],['春夏秋冬／梅蘭竹菊','各 2'],['碰碰胡','4'],['混一色','4'],['小三元','4'],['四暗刻','5'],['清一色','8'],['大三元','8'],['小四喜','8'],['五暗刻','8'],['八仙過海','8'],['大四喜','16'],['字一色','16'],['天胡','16']];
+  $('ovBox').innerHTML=`<h2>台數表</h2><p class="sub">底 100、每台 20。放槍由放槍的人付，自摸三家都付。莊家台只算在莊家有關的那一筆。</p>
+   <table>${rows.map(([n,v])=>`<tr><td>${n}</td><td class="n">${v} 台</td></tr>`).join('')}</table>
+   <p class="sub">打完四圈（東南西北風圈）是一將。莊家胡牌或流局就連莊。</p><button id="cl">知道了</button>`;
+  $('ov').hidden=false;$('cl').onclick=()=>{$('ov').hidden=true;if(V&&V.phase==='end')showResult()}});
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>V&&render(),120)});
+
+// ---- 音效：打牌聲用合成的，吃碰槓胡用語音念出來 ----
+let ac=null,master=null,soundOn=true,vol=.8,lastLogLen=0,lastDiscKey='';
+try{soundOn=localStorage.getItem('mjSound')!=='off';const v=parseFloat(localStorage.getItem('mjVol'));if(v>=0&&v<=1)vol=v}catch(e){}
+const sndB=$('sndB');const showSnd=()=>sndB.textContent=soundOn?`音量 ${Math.round(vol*100)}%`:'靜音中';showSnd();
+const saveSnd=()=>{try{localStorage.setItem('mjSound',soundOn?'on':'off');localStorage.setItem('mjVol',String(vol))}catch(e){};if(master)master.gain.value=vol;showSnd()};
+sndB.addEventListener('click',()=>{unlock();
+  $('ovBox').innerHTML=`<h2>音效設定</h2>
+   <button id="muteB" style="background:${soundOn?'#1b5e3b':'#c0392b'}">${soundOn?'靜音':'取消靜音'}</button>
+   <p style="margin:14px 0 4px;font-weight:700">音量 <span id="volV">${Math.round(vol*100)}%</span></p>
+   <input id="volR" type="range" min="0" max="100" step="5" value="${Math.round(vol*100)}" style="width:100%;height:36px;accent-color:#1b5e3b" aria-label="音量">
+   <p style="margin:14px 0 4px;font-weight:700">語音</p><select id="voiceS" style="width:100%;min-height:44px;font-size:16px;border-radius:10px;padding:0 8px" aria-label="選擇語音">${zhVoices().map(v=>`<option value="${esc(v.name)}" ${zhVoice&&v.name===zhVoice.name?'selected':''}>${esc(v.name)}${FEMALE.test(v.name)?'（女）':MALE.test(v.name)?'（男）':''}</option>`).join('')||'<option>這支手機沒有中文語音</option>'}</select>
+   <div><button id="tryB" style="background:#7a5a1f">試聽</button> <button id="cl">關閉</button></div>`;
+  $('ov').hidden=false;
+  $('muteB').onclick=()=>{soundOn=!soundOn;saveSnd();if(!soundOn)try{speechSynthesis.cancel()}catch(e){};sndB.click()};
+  $('voiceS').onchange=e=>{voiceName=e.target.value;try{localStorage.setItem('mjVoice',voiceName)}catch(_){};pickVoice();speak('碰')};
+  $('volR').oninput=e=>{vol=+e.target.value/100;$('volV').textContent=e.target.value+'%';saveSnd()};
+  $('tryB').onclick=()=>{if(!soundOn){soundOn=true;saveSnd();sndB.click()}clack();setTimeout(tickS,400);setTimeout(()=>speak('碰'),700);setTimeout(slam,1300);setTimeout(machineGun,1700)};
+  $('cl').onclick=()=>{$('ov').hidden=true;if(V&&V.phase==='end')showResult()}});
+function unlock(){try{if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(A){ac=new A();master=ac.createGain();master.gain.value=vol;master.connect(ac.destination)}}ac&&ac.resume&&ac.resume();loadSfx()}catch(e){ac=null}}
+document.addEventListener('pointerdown',unlock,{once:true});
+function noise(dur,freq,q,gain,when=0){if(!ac||!soundOn)return;try{const t=ac.currentTime+when,n=Math.floor(ac.sampleRate*dur),b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();
+  f.type='bandpass';f.frequency.value=freq;f.Q.value=q;g.gain.value=gain;src.buffer=b;src.connect(f).connect(g).connect(master);src.start(t)}catch(e){}}
+function tone(freq,dur,when=0,type='triangle',gain=.18){if(!ac||!soundOn)return;try{const t=ac.currentTime+when,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=freq;
+  g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(master);o.start(t);o.stop(t+dur+.02)}catch(e){}}
+// 實錄的麻將牌聲（opentracks「打牌」T.Waraya），載入失敗時改用合成音
+const SFXDATA={"knock": "SUQzBAAAAAADMlRJVDIAAAAJAAAD5omT54mMMQBUUEUxAAAADwAAA0RPVkEtU1lORFJPTUUAVFhYWAAAABAAAANUQ00A56i/5bGLIOmahgBUWFhYAAAAfwAAA2lUdW5TTVBCACAwMDAwMDAwMCAwMDAwMDIxMCAwMDAwMDZGOSAwMDAwMDAwMDAwMDEyRDc3IDAwMDAwMDAwIDAwMDA5NTY0IDAwMDAwMDAwIDAwMDAwMDAwIDAwMDAwMDAwIDAwMDAwMDAwIDAwMDAwMDAwIDAwMDAwMDAwAFRDT04AAAAEAAADU0UAVFhYWAAAAAwAAANpVHVuUEdBUAAwAFRFTkMAAAATAAADaVR1bmVzIDExLjIuMC4xMTUAVFhYWAAAAGUAAANpVHVuTk9STQAgMDAwMDA1MDcgMDAwMDA1MUYgMDAwMDJFNTMgMDAwMDJGMDggMDAwMDAwRUIgMDAwMDAwRUIgMDAwMDREMEEgMDAwMDREMEIgMDAwMDAwRDAgMDAwMDAwRDAAVERSQwAAAAYAAAMyMDE2AFRTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//tQwAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAAXAAATlgAVFRUVHx8fHyoqKioqNTU1NT8/Pz9KSkpKSlVVVVVfX19fampqamp1dXV1f39/f4qKioqKlZWVlZ+fn5+qqqqqqrW1tbW/v7+/ysrKysrV1dXV39/f3+rq6urq9fX19f////8AAAAATGF2YzYwLjMxAAAAAAAAAAAAAAAAJAaBAAAAAAAAE5a0aSclAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/7UMQAAApsISRHpMIJTAgjWrYwAAAWgDQUJpoeGxWAyZMgQIECCEAAeHh4eGAAAAAAeHh4eGAAAACA8PDw9IZ/+///AAAAAQHh4eHpAD/8f//rAAAAAPDw8PSAAAACA8PHh6T8BHv/oKABgA3uPJCEVB1sstZK4r+v7Gn+f6NRqVRqNRoBAQEBAQEBUBZmFMDQNAqCoKgqCwGBoGgaDQKgEwZNhQDChJwBJAIDDhQKLEqBf/////////0KACAQARXBAAAAPhAIuaiWKan2IgT/+1LECgALaT8fObOAAZoucncQcAIC4anuM6q8/8+6NMxY+ZOkDHex9c5X73pqxUJwLiLo3+JYvLMYfW+utuay1J20/96lzDc+jq32/6e2xQgLHMIdru3yfny6JjZjQZjMZjLU6EQaHQCETYmFGX3AIaIPlwkYJiQUXmiwF5g+DzzgLnmIx3vKg/F4B4QLQ46f4kOOEDDVMQ89f7jcRy43P9+f/jhh5BXG7zjbf/M88bkzyZ/GhDT///8wcMmT3YnD9bKIq8qnczJIABVNRKVBEP/7UsQHAAvkWYH8wwABeBXu/MMN2ELw5CMJ5TJqZKJiCVWEPmjRJFGqJPjP3ecn+W01EyGnGiLxECjEEYqCokEs0ITqgaubKkw0FKm3WGhlwa7bniV8dxLwVU+KKMKVlWckIiSZ19K+ZVTKIgAACoFSrSSRbD8PolGZ0ajsoFTpPUphQ/aWya0nwtXypJGWQ8bQz/NDmPDL8+lk3zjVeKZcgJpVj1g6sbYzbBVTx7rB4u+5azAFGFzzCx59HEZ5U40VUrRVt6vcrHUoSCEXRhWJ//tSxAYAC3zpdeWwY0F0mK488wnYwZDyIA+AfKFx7qPpVIwmvOgCBOdDBSyoCyglM86oi60rSKLETZmjwqIzCqudP/tLvZ//9Sw/st13GRhGFAaZ1L7NEVcgXdeyyEErpVM/clP493UyypCASS4Bn0SMY6SVSNSR8pxDm5pOeGh7NDXAF62jSKqTTncub0ODblXyEas6UIuEYKGcZDNd9WWaOFz78EbQIlPZFULOm3H60obFc2K+tSVRrIAcQQYltWv3e82oUjZQBSdIIn4g5hb/+1LEB4ALoLFv57BjQYEsLPz0iWi4MzkijccA9XkYjJHysWDHyIECpQIKOBdizWp03RSc5rIdL+nHxnQVv//qxFhaJWSU2JiiqA1CawUJDDsWgJDy6ZArdbK9yanoHb2pT+u3e5l3dBSAABULjqEDPGI1k5LasHIkledKH1hCRDTrqkmi2SS8ns9XV6EMQwQzz0whXKYoC95ZzkDDsJU1CaU6DCHrf0euSW7fQptr503My1C+b38hjK/2/091BvoN1/pVtHWXdnMoARskzNceov/7UsQGgAvNI2PHmK7BfJFsfMMN0FZ8IVHTbFEinKss6y3yAoBknBSeknK2UmxafXQWeiX6ILgw4Vl0bWOh52naNbMMZjGKKI+yvW+1ruRaU9VoRWvqdu3qzo420klpFD3KRxaMfRaHF0ztBoAkBzB7XRxEaIJRxNwnIKChHakrLj0r3SQUkRBWyjhC01yKwSR/b58MMKMOIkxRkgXFNPPO3YqHJJ85beHVdRY6DoFUCTlBneswB1FTZYc88CieS2Q1Ow3+lZNGqHZUFEAAl5M2//tSxAWACoyPXeMww0FMHiq88xXwBIA2j0HQyFp6ejkZGpdVJBJcWeBggQ36qGTmKf5hSW9WNOM1SYSq3tf2ayzMzC1+asZSHUh2s4dPFSooKtDowBd/53///qf6sqhotMiGQAgJOUUxCHrYikNBtOUty4TMqPckdJgsxI0yiuCvidNFPhtlZy9ZPMet3FT3ulV/VbywXERxlLej/lKhqKUuXxo4xpU/mUoqCs6JXI/ESmGrE0QAC5aAzRCAgSQWCpLgpJolLxyPDw9EWwOj7g7/+1LED4AJ2NNTphhumU4OJp2nsThOrKS7t9TjECPzh6sCFeKPVfVvozdAav91Vv4ZYU77YMpygICqXN3TTmDvhTkjmmwgAAXAASqAzBgz0lk/WPIdG7P6/jcYCGqIPknZksqCfKZeTA3kG5hISmSpb4CWaXFQsp6E/T4RklrfZ85KUItYuCV84tp68RcrLBoqkq49QRlVCWpACw43oyAH2D+hmhwIgQ5cEaEowXCIVq2MqGWFmxURUe19AYrcvc8gEdzVcCQHWlSCRow1CShaPP/7UsQcA8pgcyAN6wIBSIujAd1gmJVK14VEckGh49VVNn0/SxmDKa1jNOVXlOtU3UwxgKgqIhuhYpiQDZk4Ah9wJoio03FloXEmHRmyBhQeZ0WjcFGM4KHqaAISowqEKnOyCt78gB5TEz6TyYCBKpwrDQ+0oE2RbJyq2y/DKalrZYfVFQGAALmi7wGZ17HHppmDpAnnZZ3IQSBy7yyINRyqjGYkQEOR4UvknsZwAKca4axBvqFxgNGYbRvRtUQHhiqEgywFlJxRrO8BmVgC6zdI//tSxCcDyhRXEA7vJMlCiqHBzWDYXzkrrDghNcLk8O2DBKFMqB0zhBiROm0QiVdGUdZn+kAt6HBDMoAExQLUmWFnMouSD4BZ+8xnw+phcXJeV1YChWqaAoj7T3yy/////////9+v//qVCttripVDjCtD+PTVgjHSDSxTCF0eB0EWNSTJaTcAGTwbEj9K19r5UxkP3e6dmhZLDtmj6AZ3FepXHN/p68vJeImK9bP+7Qz/0///WE8o4xURGxl/kZmYGQCxiV4acFmkhhOgLMghMYj/+1LENAMJdFUYbWSngQyHYcm8aMDOIjLIiRwIlOWOAA4s07vbsi52VxU74a9fu/11NUjo6v0f1e7//6EAAAtbJGnIE7RxJoXWgsUGC4FhVmOpDCmLXdOPHn6d7ByzqE2Np20+n309PV0Q8r2gKn/1/lv6ad+/1ZVEEI9Awjm1Wge3FBw9HGNAYY9IgI0P0QBFkmh0yHRaW9LTmNGPEOUgyiKGpo8K12VHqtXYurPfut+tr22Hmf/ktnlm9k3iv/+upQAAABFXHGm2+wpudh5nLP/7UsRKggeUKRtBawAhI4Ufhc3kgBR/yaJCYzlEMCmSYCoGsyWOq13nedp2ZDYLHu3nqn/LeJfqf/20f/ut6+7//oAcAzTPzC0DNvzkADopDTPRAkAyciSxogCjQAjDA0kEKmAwIGUnqwPEg0e////////0hIi78V//+vZwqkJKTEFNRTMuMTAwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq//tSxGWCh5Ao/azvAADzhdqlrCTcqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpMQU1FMy4xMDCqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqr/+1LEhoPAAAGkAAAAIAAANIAAAASqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqkxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqv/7UsShg8AAAaQAAAAgAAA0gAAABKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMuMTAwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq//tSxKGDwAABpAAAACAAADSAAAAEqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpMQU1FMy4xMDCqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqr/+1LEoYPAAAGkAAAAIAAANIAAAASqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqkxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqv/7UsShg8AAAaQAAAAgAAA0gAAABKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMuMTAwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq//tSxKGDwAABpAAAACAAADSAAAAEqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpMQU1FMy4xMDCqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqr/+1LEoYPAAAGkAAAAIAAANIAAAASqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqkxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqv/7UsShg8AAAaQAAAAgAAA0gAAABKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMuMTAwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq//tSxKGDwAABpAAAACAAADSAAAAEqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqr/+1LEoYPAAAGkAAAAIAAANIAAAASqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqg==", "hard": "SUQzBAAAAAADMlRJVDIAAAAJAAAD5omT54mMMgBUUEUxAAAADwAAA0RPVkEtU1lORFJPTUUAVFhYWAAAABAAAANUQ00A56i/5bGLIOmahgBUWFhYAAAAfwAAA2lUdW5TTVBCACAwMDAwMDAwMCAwMDAwMDIxMCAwMDAwMDZGOSAwMDAwMDAwMDAwMDEyRDc3IDAwMDAwMDAwIDAwMDA5NTY0IDAwMDAwMDAwIDAwMDAwMDAwIDAwMDAwMDAwIDAwMDAwMDAwIDAwMDAwMDAwIDAwMDAwMDAwAFRDT04AAAAEAAADU0UAVFhYWAAAAAwAAANpVHVuUEdBUAAwAFRFTkMAAAATAAADaVR1bmVzIDExLjIuMC4xMTUAVFhYWAAAAGUAAANpVHVuTk9STQAgMDAwMDEyODAgMDAwMDEyQkUgMDAwMDgyNDIgMDAwMDgyRTAgMDAwMDAwRUIgMDAwMDAwRUIgMDAwMDRCMzAgMDAwMDRCMkIgMDAwMDAwRDAgMDAwMDAwRDAAVERSQwAAAAYAAAMyMDE2AFRTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//tQwAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAAaAAAWCQASEhIcHBwcJSUlJS8vLy84ODg4QkJCQktLS1VVVVVeXl5eaGhoaHFxcXF7e3t7hISEjo6OjpeXl5ehoaGhqqqqqrS0tLS9vb29x8fH0NDQ0Nra2trj4+Pj7e3t7fb29vb///8AAAAATGF2YzYwLjMxAAAAAAAAAAAAAAAAJALHAAAAAAAAFgnSesmxAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/7UMQAAAjwFxpMPSABGIqjWrQwAAVasHbTQHAQQGEkCBAjRg+D4Pg4CAIAgCAPg+D4Pg4CAIAgGAfB8HwfBwEBACAYHwfxBw/rf+Xf8Hw/ouwOH/4Pv/y+oMShwSd/KsfVoXgfRBozQpFByK1rHHGzdq4447MzRo1tJVUl2DQxw6DIuGgVCZs2DAghsaJ7A//63jf0/+U/ZV60aRR1fsqVu2IQAIIAAAAAzgTDMAvNyBU46UzfyBNSPpAJwaEfkADv8y1vCWdzILC7ici2D9P/+1LEFoAPsYsa2cQAAX0qMfcecgNEeWIH3TQvb1Hcqw0XBWD0xXaN3+EAUPgr/e7teL4dObtxkuvUP0Zy+zamVmdDr354jrv2n6/9PpET3up0Sbqvrqo5j//4+u0SXEcBvNq//rlOh2Wp1GoyFIwGIwGAws0OvxIkkd/t5EuPtC63EhQwTPHCYloNC5+5hAfJnx0X3uswbipGfQrZCASTCG1+bRj/dSf/9D3shAaMe/+1PSQPcux7mWP///0uyuQVxvVnWqVVNWcyFAUbNAdCnP/7UsQGAAt8d4Pc9AABghYvuPMJ8E8UqyCdbIa8yNBcgjopCXP8gw6yhAOq1kpkVaedG4oksKohxV6xpUqOsXEguCpEWChEkbSp0rijCGVjh/ki6m6FkdCyoTVX8Jus7Wsv53uTQMjIymZAKtYkyE80W8WwsTcljrWEshLczNyHPHmDkPR+qOOVnqGI5mJYcmMZDwzm45y3Nze+Gmbb10swJ2V250DCJzmwK5tNorqYWWKiMAb3TmXaw4rXUg2FEc0ld3jt1fNmd2ZmSBONu4mq//tSxAWAC9ybheeYbMF0kO/89I0oG7OZNqo5VMf7Sn1wabjCJGCSoY8BmA9w+Ip7VYvyGgUuX4CUoJfspHet4C3o4JAEDFglGJTOvIB0/mWWf602uHlCrXNPGgJEZcbF+wC2vNkm7roryyzQbIRoFJMyp8V4wR/Bgt6jLcxKgYAkD3JQRkv3lWczK6zbfkHL7TdjgRhRcJhbG8vwzDjm82aUIRGH0gJJlK3E60olialb2I0bP3hdQIpcIHuroUQrWg3FIO+N5Ip5V4M4E1JLjhP/+1LEBYALyK2B55hLQXsZbjjBiwj7KGmSkysXahWVYixQOLAeyd3EXqR3VDb6ucvV4Yzjz8S0URzrwoIKgn+01ErQWhOq0EYopQKlBXrjiWy4iKuZpATQ4p6gmWeMjkm49hUC1sPckqjczQjQAAARxKKo9n4f2Io3NYDk/QFTqpaou6/BZh74qc3k5OTXpbSrFhcVieO0imJAMo4mHx53spWe/1VP7q7ogNoeLuInrn3Q7p0egDNEJhqCE7WfIlAfNPpw7R4a9ZaHZlNEQU07jf/7UsQFAAsJN3vmBHXBhR6t/MMJ4EFjwbgADuDbh6O2CMLonjqrV+xJrc0m0V+4pOQgESG+cjRsVcxOe+aRgDyy8GKa/wFk/83/7z8PL8gUjoLQVYLSAdWKrEETBxzLhkjyxPkUzVUQhYAAKVHMIArE4JCwSBDM0ZVLRiSVhr5+bpwWhVGy2Ts+IMMU6cwC5bJJKIYyBnYr7qp0onsQeE++y/2ZCsullszf3CtdWocTfW4jF6aal10MBWJbh5cwIxRj7B6lgmUjIyAAACUlcJND//tSxAYAC7lnaeeYTcljm6y88wngXYdxf1GW/a5wpE9Cv0A5VCcqFweG3fm55O/PKLlaZw/8sr16K+tXY6Yadxu3dVL0e7m9W+60ObCCmf+vtrXM37KvS26I/9bfaUUw6oiF/vLShokI0JFAABClL1CiGIWoxmRRKpRtrO4pc1WCIoc0cSMKUinSLo4/941ScFEiV6CFG6dLzaBRnZ+vRzIaWjq1DlNlb68g5YUyV/y0OPI9c8TFnyvSJmmsV6CSpCSBIIBaTuDObBUnGtrI/I7/+1LECIAKMJ9fp6RJUU8bKCmHlTpxnaISYDw48Qsq1lERvrLEc+tKpSq+YAftm/mlm+R6sv4EfIrCSRUJB28qdLAzOr/vhpYN1kuVcVOiISnjpIDAaAAACFAWAIOYMhwFsQ+TMOPRFIKkTgM0BQLoGWQtnSJwOEJDFOg0SSW7FBVrLWLV7M9g02wrzl/tjVY3uIoYWKyujv/9DVZREBQKRy9DdsvQWkcFagtrAAJekqYnOx020ml02rYegRotr0NIgDHHAsTTBIR01CA1CwiUIf/7UsQTgwn8nypuZEXJRoqihc2I8BDKDKoakWMS6mhSwuc7rbGsGKwY5QQ6Ompbf1ZMxvq+eoCzkca0dvIagBgkGGHgubCNhgXKGwqOd8EJqSngG7GXL5wZ4BUIwtQP/vTL0kylJNBARcMNTLDO3QCC4dQmBl4cG2JWwVRaTW72vXQwVrP///1fo/Z///X+ijBACzBUVjMQbjyXiTRC8zPMGDSJHzAoOTKNaDDINjUSAx8zONGTByk1pEN1ZdS+TsfALxttALqN0XZqbHf7eumr//tSxCCACcg3Eg7vKED3BaYprLBeV///+vq1o//qu/6/+sASD420iSrUrMnYMyHC8AHmEIybLsqlaCzX4QNgAGxGVIORuUyUzuhlq19v9jhpT+n/rsO/Yvu2dBP9Gz/pakZX2BwMmSR9H15KGwSMGZJEn8/JiueMihp44Z/DZwyqloOAjaxclcLTgJPZvq25727Kd314zs/6f1fRz/bV+vt91P+gCJVQRDqMGR2cKc+UB7LOXoI1MvzNoyA6xPudDIC1BzLTlUkrl1rDI9qCxSH/+1LEOIIImC0WTu8EQQeFoqW+ZEhnySOWZxz/3/R/f7///+9C0+n/+39VAAAaZqqlj3GdGZ0a0VYRsxhp5BuRDxF4WQCRo9cJxcVhSZHh0qRqXcv3bOnr6X+TyOtSFfxX/7unbZX/3L2gQKKtOCh8azFswmRMmFiu+XySlLCiillgxWqWZw/LrNIfudff9H+nl/+R1VfVu7GLy//vs9InHQJAS1vKSYA4EwAwiYH3InqYFq61AoeQBTI8CBw6FHBcIWoAJUNDyUSsgYq6AVEhov/7UsRTAgfMLRkt6YLA1gUipYewYFpDolJRZQVVapbuyxl6CuGnU6K97//kRCklQwRLoYESERCYSAVA1kXIqJJfmkacjMyxxLGZjVS4arGqr/qTM2zNqq/qpBmAqE6uq7UPr2OZU/+RErlNU+C3V4MqxLaVBACQVZqEuRUPlXNAp7W6Ej1TyVR6Gg6uIkSpGhAdCQ9BHUGkA1ZrDUWPLOliURRKd5WHRYOrdW6rrOpLKHlQ1WNWEgqZqDrfUEFOAFgSZPOkk5i7daKklGTrZJMu//tSxHcDiSg/CAYkQ4EfE97Ekw1omSk2oqSSdanrZKjRrR6SkqnWiijWYsTR8xRUXThPHSdOF5///URFREVTmMNDzl5UAYVEn9RE1bGgAAAfFktFmb2ifxmGdpzSqxkIGdy9P0ZKHWXwh0JuGUzPokjBzgOSzw4YWU8jfgxwTO/hE+TKxCcgx/bXFUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+1LEjIBJFATbJYRAASs2VcVAF9hVVVVVVVVVVVVVVVVVVVWNAAAAHB284R3PJ+oY/UFEmOFiZhqAL5zG3gCG0yNEgIYVFJsBlUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/7UsSggcPoFmqP92AofANN+f7sBFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//tSxLSBxIwWPo/3AmADgEAAIAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+1LEoYPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/7UsShg8AAAaQAAAAgAAA0gAAABFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//tSxKGDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+1LEoYPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/7UsShg8AAAaQAAAAgAAA0gAAABFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//tSxKGDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+1LEoYPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/7UsShg8AAAaQAAAAgAAA0gAAABFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//tSxKGDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+1LEoYPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ=="};
+const bufs={};let sfxLoading=false;
+async function loadSfx(){if(!ac||sfxLoading)return;sfxLoading=true;for(const k in SFXDATA){try{const bin=atob(SFXDATA[k]),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+  bufs[k]=await new Promise((ok,no)=>ac.decodeAudioData(arr.buffer,ok,no))}catch(e){}}}
+function play(k,gain=1,rate=1,when=0){const b=bufs[k];if(!b||!ac||!soundOn)return false;try{const src=ac.createBufferSource(),g=ac.createGain();src.buffer=b;src.playbackRate.value=rate;g.gain.value=gain;src.connect(g).connect(master);src.start(ac.currentTime+when);return true}catch(e){return false}}
+const clack=()=>{if(!play('knock',.85,.95+Math.random()*.1)){noise(.06,2600,3,.9);noise(.09,700,1.5,.5,.005)}};   // 打牌
+const tickS=()=>{if(!play('knock',.3,1.3))noise(.035,3800,4,.35)};                                             // 摸牌
+const slam=()=>play('hard',1);                                                                                    // 胡牌那一下
+const machineGun=()=>{for(let i=0;i<14;i++){const w=i*.075;noise(.05,1400,1.1,1,w);noise(.045,170,1,.8,w);noise(.02,4200,2,.25,w+.01)}}; // 放槍：機關槍掃射
+const fanfare=()=>[523,659,784,1047].forEach((f,i)=>tone(f,.35,i*.11));      // 胡牌
+let zhVoice=null;
+// 優先選女聲：各家手機的女聲名稱不同，用名字判斷；也可以在音效設定裡自己選
+const FEMALE=/Mei-?Jia|Hsiao|Yating|Hanhan|Ting-?Ting|Sin-?ji|Xiao|Yaoyao|Huihui|Female|女|Google 國語|Google 普通话|Google 粤語/i;
+const MALE=/Zhiwei|Kangkang|Yunyang|Yunxi|Li-?mu|Male|男/i;
+let voiceName='';try{voiceName=localStorage.getItem('mjVoice')||''}catch(e){}
+const zhVoices=()=>{try{return speechSynthesis.getVoices().filter(v=>/zh|cmn|yue/i.test(v.lang))}catch(e){return[]}};
+function pickVoice(){const vs=zhVoices();const rank=v=>(voiceName&&v.name===voiceName?100:0)+(FEMALE.test(v.name)?10:0)-(MALE.test(v.name)?10:0)+(/TW|Hant/i.test(v.lang)?3:/HK/i.test(v.lang)?1:0);
+  zhVoice=vs.slice().sort((a,b)=>rank(b)-rank(a))[0]||null}
+try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
+function speak(txt){if(!soundOn||vol<=0)return;try{const u=new SpeechSynthesisUtterance(txt);u.lang=zhVoice?zhVoice.lang:'zh-TW';if(zhVoice)u.voice=zhVoice;u.rate=1.15;u.pitch=zhVoice&&FEMALE.test(zhVoice.name)?1.1:1.35;u.volume=vol;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){tone(880,.15)}}
+let firstState=true,lastDrawKey='';
+function sounds(){
+  if(!V)return;
+  const seq=V.logSeq||0;if(firstState||seq<lastLogLen){lastLogLen=seq;firstState=false}
+  const n=Math.min(seq-lastLogLen,V.log.length);
+  for(const m of n>0?V.log.slice(-n):[]){
+    if(/自摸/.test(m)){slam();setTimeout(()=>speak('自摸'),250);setTimeout(fanfare,500)}
+    else if(/胡了/.test(m)){slam();setTimeout(()=>speak('胡'),250);setTimeout(machineGun,450);setTimeout(fanfare,1600)}
+    else if(/流局/.test(m))speak('流局');
+    else if(/暗槓|加槓| 槓 /.test(m))speak('槓');
+    else if(/ 碰 /.test(m))speak('碰');
+    else if(/ 吃$/.test(m))speak('吃');
+    else if(/補花/.test(m))tone(1320,.12,0,'sine',.08);
+  }
+  lastLogLen=seq;
+  const ld=V.lastDiscard,key=ld?V.handNo+':'+ld.by+':'+V.players[ld.by].discards.length+':'+ld.t:'';
+  if(key&&key!==lastDiscKey&&V.phase!=='end')clack();
+  lastDiscKey=key;
+  const dk=V.handNo+':'+V.left;
+  if(V.phase==='turn'&&V.turn===ME&&V.turnInfo&&V.turnInfo.drawn!==null&&V.turnInfo.drawn!==undefined&&dk!==lastDrawKey){lastDrawKey=dk;tickS()}
+}
+// ---------- 連線 ----------
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+let pid=store.get('mjpid');if(!pid){pid=Math.random().toString(36).slice(2)+Date.now().toString(36);store.set('mjpid',pid)}
+let ws=null,retry=0,pingT=0;
+function connect(){
+  const net=$('net');net.textContent=retry?'重新連線中…':'連線中…';net.className='net';
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/mj');
+  ws.onopen=()=>{retry=0;net.textContent='已連線';net.className='net ok';
+    const code=store.get('mjroom');if(code)send({t:'join',code,name:myName(),pid});else showLobby();
+    clearInterval(pingT);pingT=setInterval(()=>send({t:'ping'}),25000)};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}
+    if(m.t==='state'){onState(m)}
+    else if(m.t==='rtc'){onRtc(m.from,m.data)}
+    else if(m.t==='err'){toast(m.msg);if(!S){store.del('mjroom');showLobby()}}};
+  ws.onclose=()=>{clearInterval(pingT);net.textContent='斷線，重新連線中…';net.className='net';retry++;setTimeout(connect,Math.min(8000,800*retry))};
+}
+function send(m){if(ws&&ws.readyState===1)ws.send(JSON.stringify(m))}
+const myName=()=>($('name').value.trim()||store.get('mjname')||'玩家').slice(0,8);
+let toastT;function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,2600)}
+function showOnly(id){for(const x of ['lobby','wait','game'])$(x).hidden=x!==id;$('leaveB').hidden=id==='lobby';$('micB').hidden=id==='lobby'}
+function showLobby(){S=null;V=null;showOnly('lobby');$('ov').hidden=true;$('info').textContent='';
+  const q=new URLSearchParams(location.search).get('room');if(q&&!$('code').value)$('code').value=q.replace(/\D/g,'').slice(0,4)}
+function onState(m){
+  S=m;ME=m.you;store.set('mjroom',m.code);
+  if(m.phase==='lobby'||!m.game){
+    showOnly('wait');$('ov').hidden=true;$('wCode').textContent=m.code;
+    $('wSeats').innerHTML=m.seats.map((s,i)=>`<div>${s?esc(s.name)+(i===ME?'（你）':''):'<em style="opacity:.5">空位</em>'}<span>${s?(s.host?'房主':'')+(s.online?'':' 斷線')+(s.voice?' 🎙':''):'開始後由電腦補上'}</span></div>`).join('');
+    const host=m.seats[ME]&&m.seats[ME].host;$('start').hidden=!host;$('wWait').hidden=host;
+  }else{
+    showOnly('game');V=m.game;
+    if(V.phase!=='end'&&$('ovBox').dataset.kind==='result'){$('ov').hidden=true;$('ovBox').dataset.kind=''}
+    render();sounds();
+  }
+  syncVoice();
+}
+$('name').value=store.get('mjname')||'';
+$('name').addEventListener('input',()=>store.set('mjname',$('name').value.trim()));
+$('create').addEventListener('click',()=>{unlock();store.set('mjname',myName());send({t:'create',name:myName(),pid})});
+$('join').addEventListener('click',()=>{unlock();const code=$('code').value.replace(/\D/g,'');if(code.length!==4)return toast('請輸入 4 位數房號');store.set('mjname',myName());send({t:'join',code,name:myName(),pid})});
+$('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
+$('start').addEventListener('click',()=>send({t:'start'}));
+$('copy').addEventListener('click',async()=>{const url=location.origin+'/mahjong/?room='+S.code;try{await navigator.clipboard.writeText(url);toast('已複製邀請連結')}catch(e){toast('複製不了，請手動傳這個網址：'+url)}});
+function leave(){stopVoice();send({t:'leave'});store.del('mjroom');history.replaceState(null,'','/mahjong/');showLobby()}
+$('leave1').addEventListener('click',leave);
+$('leaveB').addEventListener('click',()=>{
+  if(S&&S.game&&S.game.phase!=='end'){$('ovBox').dataset.kind='confirm';$('ovBox').innerHTML='<h2>要離開嗎？</h2><p>離開後你的位子由電腦接手。</p><button id="yes">離開</button> <button id="no" style="background:#888">繼續打</button>';$('ov').hidden=false;
+    $('yes').onclick=()=>{$('ov').hidden=true;leave()};$('no').onclick=()=>{$('ov').hidden=true}}else leave()});
+
+// ---------- 語音聊天（瀏覽器之間直接連線，不經過伺服器） ----------
+let localStream=null,voiceOn=false;const pcs={},audios={};
+const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]};
+$('micB').addEventListener('click',async()=>{
+  if(voiceOn){stopVoice();send({t:'voice',on:false});return}
+  unlock();
+  try{localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+  catch(e){toast('沒辦法開麥克風：請允許這個網站使用麥克風（只聽不講也可以，再按一次就好）');localStream=null;
+    if($('micB').dataset.denied){/* 第二次按：只聽 */}else{$('micB').dataset.denied='1';return}}
+  voiceOn=true;$('micB').classList.add('on');$('micB').textContent=localStream?'關麥克風':'只聽中';
+  send({t:'voice',on:true});
+});
+function stopVoice(){voiceOn=false;for(const k in pcs){try{pcs[k].close()}catch(e){}delete pcs[k]}for(const k in audios){audios[k].remove();delete audios[k]}
+  if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}$('micB').classList.remove('on');$('micB').textContent='開麥克風'}
+function makePc(p){
+  const pc=new RTCPeerConnection(ICE);pcs[p]=pc;
+  if(localStream)localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));else pc.addTransceiver('audio',{direction:'recvonly'});
+  pc.onicecandidate=e=>{if(e.candidate)send({t:'rtc',to:p,data:{c:e.candidate}})};
+  pc.ontrack=e=>{let a=audios[p];if(!a){a=document.createElement('audio');a.autoplay=true;a.playsInline=true;document.body.appendChild(a);audios[p]=a}a.srcObject=e.streams[0]||new MediaStream([e.track]);a.play().catch(()=>{})};
+  pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState)){delete pcs[p];if(audios[p]){audios[p].remove();delete audios[p]}}};
+  return pc;
+}
+async function syncVoice(){
+  if(!voiceOn||!S)return;
+  for(let p=0;p<4;p++){
+    if(p===ME)continue;const s=S.seats[p],want=s&&!s.bot&&s.online&&s.voice;
+    if(want&&!pcs[p]&&ME<p){const pc=makePc(p);try{const o=await pc.createOffer();await pc.setLocalDescription(o);send({t:'rtc',to:p,data:{sdp:pc.localDescription}})}catch(e){}}
+    if(!want&&pcs[p]){try{pcs[p].close()}catch(e){}delete pcs[p];if(audios[p]){audios[p].remove();delete audios[p]}}
+  }
+}
+async function onRtc(from,d){
+  if(!voiceOn)return;
+  try{
+    if(d.sdp){let pc=pcs[from];if(d.sdp.type==='offer'){if(pc){try{pc.close()}catch(e){}}pc=makePc(from)}if(!pc)return;
+      await pc.setRemoteDescription(d.sdp);if(d.sdp.type==='offer'){const a=await pc.createAnswer();await pc.setLocalDescription(a);send({t:'rtc',to:from,data:{sdp:pc.localDescription}})}}
+    else if(d.c&&pcs[from])await pcs[from].addIceCandidate(d.c);
+  }catch(e){}
+}
+showLobby();connect();
+
+}
+</script>
+</body>
+</html>

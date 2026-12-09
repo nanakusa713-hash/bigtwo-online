@@ -8,12 +8,13 @@ const G = require('./game');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, 'public');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
 
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.writeHead(200); return res.end('ok'); }
   let p = decodeURIComponent((req.url || '/').split('?')[0]);
-  if (p === '/') p = '/index.html';
+  if (p === '/mahjong') { res.writeHead(301, { Location: '/mahjong/' }); return res.end(); }
+  if (p.endsWith('/')) p += 'index.html';
   const file = path.normalize(path.join(PUBLIC, p));
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
@@ -23,7 +24,13 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const wss = new WebSocketServer({ server });
+// 大老二用根目錄的連線，麻將用 /mj
+const wss = new WebSocketServer({ noServer: true });
+const mjWss = require('./mjserver').attach(server);
+server.on('upgrade', (req, socket, head) => {
+  const target = (req.url || '').startsWith('/mj') ? mjWss : wss;
+  target.handleUpgrade(req, socket, head, ws => target.emit('connection', ws, req));
+});
 const rooms = new Map();
 const BOT_NAMES = ['電腦小明', '電腦阿華', '電腦小美'];
 const BOT_DELAY = 900;        // 電腦出牌前等待（毫秒）
