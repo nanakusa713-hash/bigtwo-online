@@ -46,7 +46,7 @@ h1{margin:0;font:900 22px/1.1 "Noto Serif TC",serif;color:var(--gold)}
 .info{font-size:12px;font-weight:700;opacity:.9;white-space:nowrap}
 .tbtn{min-height:34px;padding:0 12px;border:0;border-radius:999px;background:#ffffff1f;font-weight:700;font-size:13px;cursor:pointer}
 </style>
-<div class="top"><h1>台灣麻將 <small style="font-size:.55em">連線</small></h1><span class="info" id="info"></span><span class="net" id="net">連線中…</span><button class="tbtn" id="micB" hidden>開麥克風</button><button class="tbtn" id="sndB">音效 開</button><button class="tbtn" id="rulesB">台數表</button><button class="tbtn" id="leaveB" hidden>離開</button></div>
+<div class="top"><h1>台灣麻將 <small style="font-size:.55em">連線</small></h1><span class="info" id="info"></span><span class="net" id="net">連線中…</span><button class="tbtn" id="lastB" hidden>上局結算</button><button class="tbtn" id="micB" hidden>開麥克風</button><button class="tbtn" id="sndB">音效 開</button><button class="tbtn" id="rulesB">台數表</button><button class="tbtn" id="leaveB" hidden>離開</button></div>
 <style>
 .net{font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;background:#00000040;color:#ffb3a8;white-space:nowrap}.net.ok{color:#8ff0b0}
 #micB.on{background:#c0392b;color:#fff}
@@ -314,6 +314,7 @@ function showResult(){
   $('ovBox').dataset.kind='result';
   const hs=S.seats.filter(x=>x&&!x.bot&&x.online),rd=hs.filter(x=>x.ready).length;
   if(S.seats[ME]&&S.seats[ME].ready){$('nx').disabled=true;$('nx').textContent=`等其他人…（${rd}/${hs.length}）`}
+  $('nx').insertAdjacentHTML('beforebegin',`<p class="sub">慢慢算，大家都按「下一局」才會開始${S.readyLeft!=null?`（有人已按，${Math.ceil(S.readyLeft/60)} 分鐘內沒按完會自動開始）`:''}</p>`);
   $('nx').onclick=()=>{send({t:'next'});$('nx').disabled=true;$('nx').textContent='等其他人…'};
 }
 
@@ -432,6 +433,7 @@ function onState(m){
     const host=m.seats[ME]&&m.seats[ME].host;$('start').hidden=!host;$('wWait').hidden=host;
   }else{
     showOnly('game');V=m.game;
+    if(V.phase==='end'&&V.result){lastEnd={V:JSON.parse(JSON.stringify(V)),S:JSON.parse(JSON.stringify(m))};$('lastB').hidden=false}
     if(V.phase!=='end'&&$('ovBox').dataset.kind==='result'){$('ov').hidden=true;$('ovBox').dataset.kind=''}
     render();sounds();
   }
@@ -488,6 +490,11 @@ async function onRtc(from,d){
     else if(d.c&&pcs[from])await pcs[from].addIceCandidate(d.c);
   }catch(e){}
 }
+// 回看上一局的結算
+let lastEnd=null;
+$('lastB').addEventListener('click',()=>{if(!lastEnd)return;const v=V,s0=S;V=lastEnd.V;S=lastEnd.S;showResult();V=v;S=s0;
+  $('ovBox').dataset.kind='review';const nx=$('nx');nx.previousElementSibling&&nx.previousElementSibling.classList.contains('sub')&&nx.previousElementSibling.remove();
+  nx.disabled=false;nx.textContent='關閉';nx.onclick=()=>{$('ov').hidden=true;if(V&&V.phase==='end')render()}});
 showLobby();connect();
 
 }

@@ -26,7 +26,7 @@ function state(room, seat) {
   return {
     t: 'state', code: room.code, you: seat, phase: room.phase,
     seats: room.seats.map((s, i) => s && { name: s.name, bot: !!s.bot, online: s.bot || online(s), host: s.pid === room.hostPid, voice: !!s.voice, ready: room.ready.has(i) }),
-    game: room.table ? room.table.view(seat) : null,
+    game: room.table ? room.table.view(seat) : null, readyLeft: room.ready.size && room.readyAt ? Math.max(0, Math.round((room.readyAt - Date.now()) / 1000)) : null,
   };
 }
 function broadcast(room) {
@@ -105,7 +105,7 @@ function attach(server) {
         case 'start': if (room.phase === 'lobby' && pid === room.hostPid) startGame(room); return;
         case 'act': if (T && m.a && typeof m.a.type === 'string') { if (!T.act(seat, { type: m.a.type, t: Number.isInteger(m.a.t) ? m.a.t : undefined })) send(ws, { t: 'err', msg: '現在不能這樣做' }); } return;
         case 'next':
-          // 每個人都按「下一局」才開始；有人按了之後 20 秒也會自動開始
+          // 每個人都按「下一局」才開始；有人按了之後 2 分鐘也會自動開始（避免有人離開座位卡住）
           if (T && T.phase === 'end') {
             room.ready.add(seat);
             const go = () => {
@@ -114,7 +114,7 @@ function attach(server) {
               if (T.over) { room.table = null; startGame(room); } else T.newHand();
             };
             if (room.seats.every((s, i) => s.bot || !online(s) || room.ready.has(i))) return go();
-            if (!room.readyTimer || room.ready.size === 1) { clearTimeout(room.readyTimer); room.readyTimer = setTimeout(go, 20000); }
+            if (!room.readyTimer || room.ready.size === 1) { clearTimeout(room.readyTimer); room.readyTimer = setTimeout(go, 120000); room.readyAt = Date.now() + 120000; }
             broadcast(room);
           }
           return;
